@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "title": "Alpine Gauntlet",
+  "subtitle": "30-minute survival climbing roguelike",
+  "totalDurationSec": 1800,
+  "segments": [
+    {
+      "id": "valley-warmup",
+      "name": "Valley Warm-up",
+      "durationSec": 180,
+      "zone": 2,
+      "targetPercentFtp": 68,
+      "event": "recovery",
+      "biome": "meadow",
+      "description": "Spin easy through the meadow. Recover shield and set your rhythm before the road tilts upward."
+    },
+    {
+      "id": "pine-switchbacks",
+      "name": "Pine Switchbacks",
+      "durationSec": 210,
+      "zone": 3,
+      "targetPercentFtp": 84,
+      "event": "rockfall",
+      "biome": "forest",
+      "description": "Tempo climbing through the pines. Weave around falling boulders and ice sheets."
+    },
+    {
+      "id": "timberline-tempo",
+      "name": "Timberline Tempo",
+      "durationSec": 240,
+      "zone": 4,
+      "targetPercentFtp": 98,
+      "event": "rockfall",
+      "biome": "alpine",
+      "description": "Hold threshold pace above the tree line while rocks tumble down the headwall."
+    },
+    {
+      "id": "snowline-recovery",
+      "name": "Snowline Recovery",
+      "durationSec": 180,
+      "zone": 1,
+      "targetPercentFtp": 48,
+      "event": "recovery",
+      "biome": "alpine",
+      "description": "Soft-pedal, heal your shield, and draft a roguelike perk for the high ridges ahead."
+    },
+    {
+      "id": "headwall-threshold",
+      "name": "Headwall Threshold",
+      "durationSec": 240,
+      "zone": 4,
+      "targetPercentFtp": 101,
+      "event": "rockfall",
+      "biome": "ridge",
+      "description": "A long threshold grind on the exposed ridge. Keep steering through heavy rockfall."
+    },
+    {
+      "id": "serac-vo2",
+      "name": "Serac VO2 Surge",
+      "durationSec": 180,
+      "zone": 5,
+      "targetPercentFtp": 113,
+      "event": "chasm",
+      "biome": "glacier",
+      "description": "Sprint across broken glacier road. Charge impulse and launch over each chasm."
+    },
+    {
+      "id": "basecamp-breath",
+      "name": "Base Camp Breath",
+      "durationSec": 180,
+      "zone": 2,
+      "targetPercentFtp": 66,
+      "event": "recovery",
+      "biome": "glacier",
+      "description": "Recover above the clouds. Patch your shield and pick another perk."
+    },
+    {
+      "id": "grizzly-gauntlet",
+      "name": "Grizzly Gauntlet",
+      "durationSec": 150,
+      "zone": 5,
+      "targetPercentFtp": 114,
+      "event": "chase",
+      "biome": "ridge",
+      "threatKind": "bear",
+      "description": "A grizzly is on your wheel. Keep the power in Z5–Z6 or it will drag you down."
+    },
+    {
+      "id": "hairpin-breather",
+      "name": "Hairpin Breather",
+      "durationSec": 90,
+      "zone": 1,
+      "targetPercentFtp": 46,
+      "event": "recovery",
+      "biome": "ridge",
+      "description": "One last easy spin and perk draft before the summit wall."
+    },
+    {
+      "id": "summit-all-out",
+      "name": "Summit All-Out",
+      "durationSec": 90,
+      "zone": 6,
+      "targetPercentFtp": 130,
+      "event": "finale",
+      "biome": "summit",
+      "threatKind": "dog",
+      "description": "Everything at once: chasms and a sled-dog pack. Empty the tank to the summit."
+    },
+    {
+      "id": "glacier-cooldown",
+      "name": "Glacier Cool-down",
+      "durationSec": 60,
+      "zone": 1,
+      "targetPercentFtp": 44,
+      "event": "recovery",
+      "biome": "summit",
+      "description": "Spin down on the summit glacier. You survived the Alpine Gauntlet."
+    }
+  ]
+}
