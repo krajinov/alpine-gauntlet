@@ -584,7 +584,7 @@ function posePedalSide(
 }
 
 function poseRider(rig: RiderRig, state: GameState): void {
-  const crankAngle = state.distance * 0.72;
+  const crankAngle = -state.distance * 0.72;
   rig.root.position.set(state.lateralX, state.jumpHeight, 0);
 
   const airborne = state.airborne;
