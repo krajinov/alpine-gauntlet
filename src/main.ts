@@ -7,7 +7,7 @@ import { Hud } from './ui/hud';
 import type { GameEvent, TelemetrySource } from './types/game';
 
 const FTP_STORAGE_KEY = 'alpine-gauntlet:ftp';
-const MAX_FRAME_DT = 0.05;
+const MAX_FRAME_DT = 0.1;
 const STATUS_REFRESH_SEC = 0.25;
 
 function readStoredFtp(): number {
@@ -213,8 +213,15 @@ async function boot(): Promise<void> {
   let statusTimer = 0;
   let sourceBefore: TelemetrySource = 'simulation';
 
+  let frameId: number;
+  document.addEventListener('visibilitychange', () => {
+    lastFrame = performance.now();
+    if (document.hidden) rig.reset();
+  });
+
   const frame = (now: number): void => {
-    window.requestAnimationFrame(frame);
+    frameId = window.requestAnimationFrame(frame);
+    if (document.hidden) return;
 
     const rawDt = (now - lastFrame) / 1000;
     lastFrame = now;
@@ -251,9 +258,14 @@ async function boot(): Promise<void> {
   };
 
   refreshTelemetryStatus();
-  window.requestAnimationFrame(frame);
+  frameId = window.requestAnimationFrame(frame);
 
-  window.addEventListener('pagehide', () => {
+  window.addEventListener('pagehide', (event) => {
+    rig.reset();
+    if (event.persisted) return;
+    window.cancelAnimationFrame(frameId);
+    void telemetry.disconnectBle();
+    hud.dispose();
     rig.dispose();
     world.dispose();
   });

@@ -515,6 +515,7 @@ export class Hud {
     if (!drafting) {
       if (!this.draftModal.hidden) {
         this.draftModal.hidden = true;
+        this.hudRoot.querySelector<HTMLElement>('.topbar')!.inert = false;
         this.lastDraftSignature = '';
       }
       return;
@@ -576,7 +577,11 @@ export class Hud {
         this.draftCards.append(card);
       });
     }
-    if (this.draftModal.hidden) this.draftModal.hidden = false;
+    if (this.draftModal.hidden) {
+      this.hudRoot.querySelector<HTMLElement>('.topbar')!.inert = true;
+      this.draftModal.hidden = false;
+      this.draftCards.querySelector('button')?.focus({ preventScroll: true });
+    }
   }
 
   private updateFinish(state: GameState): void {

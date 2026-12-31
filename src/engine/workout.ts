@@ -284,7 +284,9 @@ export function parseWorkoutPlan(raw: unknown): WorkoutPlan {
 }
 
 /** Fetch and validate alpine-gauntlet.json (served from /public). */
-export async function loadWorkoutPlan(url = 'alpine-gauntlet.json'): Promise<WorkoutPlan> {
+export async function loadWorkoutPlan(
+  url = `${import.meta.env.BASE_URL}alpine-gauntlet.json`,
+): Promise<WorkoutPlan> {
   let response: Response;
   try {
     response = await fetch(url, { cache: 'no-store' });

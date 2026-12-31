@@ -116,7 +116,15 @@ export function parseFtmsIndoorBikeData(view: DataView): ParsedPowerSample | nul
     if (!skip(3)) return out; // total distance is uint24
   }
   if (has(5)) {
-    if (!skip(2)) return out;
+    // GSS specifies uint8. Accept older two-byte resistance only on an exact length match.
+    if (flags & 0xe000) return null;
+    let tail = 0;
+    for (const [index, size] of [2, 2, 5, 1, 1, 2, 2].entries()) {
+      if (has(6 + index)) tail += size;
+    }
+    const width = view.byteLength - offset - tail;
+    if (width !== 1 && width !== 2) return null;
+    offset += width;
   }
   if (has(6)) {
     if (!canRead(2)) return out;
@@ -478,6 +486,8 @@ class BlePowerClient {
   private lastCadence = 0;
   private lastHeartRate: number | null = null;
   private active = false;
+  private session = 0;
+  private ftmsCadenceAt = -Infinity;
 
   constructor(private readonly onStateChange: () => void) {
     if (!getBluetoothApi()) {
@@ -506,8 +516,10 @@ class BlePowerClient {
       this.onStateChange();
       return;
     }
-    if (this.active) return;
+    if (this.active || this.state === 'connected') return;
 
+    const session = ++this.session;
+    this.ftmsCadenceAt = -Infinity;
     this.active = true;
     this.lastSample = null;
     this.lastCadence = 0;
@@ -524,6 +536,7 @@ class BlePowerClient {
         optionalServices: [FTMS_SERVICE, CPS_SERVICE],
       };
       device = await bluetooth.requestDevice(options);
+      if (session !== this.session) return;
       this.device = device;
       this.deviceName = device.name?.trim() || 'BLE device';
 
@@ -534,13 +547,19 @@ class BlePowerClient {
       this.onStateChange();
 
       const server = await device.gatt.connect();
+      if (session !== this.session) {
+        if (device !== this.device && server.connected) server.disconnect();
+        return;
+      }
       this.server = server;
       device.addEventListener('gattserverdisconnected', this.handleGattDisconnected);
 
       const services = await this.discoverServices(server);
+      if (session !== this.session) return;
       const protocols = new Set<string>();
 
       for (const service of services) {
+        if (session !== this.session) return;
         const serviceUuid = service.uuid.toLowerCase();
         if (serviceUuid === FTMS_SERVICE) {
           const attached = await this.attachCharacteristic(
@@ -559,6 +578,8 @@ class BlePowerClient {
         }
       }
 
+      if (session !== this.session) return;
+      if (!server.connected) throw new Error('Device disconnected during setup.');
       if (protocols.size === 0) {
         throw new Error(
           'No FTMS Indoor Bike Data (0x2AD2) or Cycling Power Measurement (0x2A63) characteristic found on this device.',
@@ -570,8 +591,9 @@ class BlePowerClient {
       this.message = `Connected to ${this.deviceName} · ${Array.from(protocols).join(' + ')}`;
       this.onStateChange();
     } catch (error) {
+      if (session !== this.session) return;
       const name = errorName(error);
-      const cancelled = name === 'NotFoundError';
+      const cancelled = !device && name === 'NotFoundError';
       await this.teardown();
       this.active = false;
       this.deviceName = cancelled ? null : this.deviceName;
@@ -627,9 +649,12 @@ class BlePowerClient {
     characteristicUuid: string,
     listener: CharacteristicValueListener,
   ): Promise<boolean> {
+    const session = this.session;
     try {
       const characteristic = await service.getCharacteristic(characteristicUuid);
+      if (session !== this.session) return false;
       await characteristic.startNotifications();
+      if (session !== this.session) return false;
       characteristic.addEventListener('characteristicvaluechanged', listener);
       this.subscriptions.push({ characteristic, listener });
       return true;
@@ -643,11 +668,14 @@ class BlePowerClient {
     const value = characteristic?.value;
     if (!value) return;
     const parsed = parseFtmsIndoorBikeData(value);
-    if (!parsed || parsed.power === null) return;
+    if (!parsed) return;
 
-    if (parsed.cadence !== null) this.lastCadence = parsed.cadence;
+    if (parsed.cadence !== null) {
+      this.lastCadence = parsed.cadence;
+      this.ftmsCadenceAt = Date.now();
+    }
     if (parsed.heartRate !== null) this.lastHeartRate = parsed.heartRate;
-    this.publishSample(parsed.power);
+    if (parsed.power !== null) this.publishSample(parsed.power);
   };
 
   private readonly handleCpsNotification = (event: { target: BleCharacteristic | null }): void => {
@@ -659,18 +687,17 @@ class BlePowerClient {
 
     const now = Date.now();
     if (parsed.crankRevolutions !== null && parsed.crankEventTime !== null) {
-      this.lastCadence = this.crankEstimator.update(parsed.crankRevolutions, parsed.crankEventTime, now);
-    } else {
-      this.lastCadence = this.crankEstimator.read(now);
+      this.crankEstimator.update(parsed.crankRevolutions, parsed.crankEventTime, now);
     }
     this.publishSample(parsed.power ?? 0);
   };
 
   private publishSample(powerWatts: number): void {
+    const now = Date.now();
     const sample: TelemetryData = {
       power: Math.max(0, Math.round(powerWatts)),
-      cadence: Math.round(Math.max(0, this.lastCadence)),
-      timestamp: Date.now(),
+      cadence: Math.round(now - this.ftmsCadenceAt <= 3000 ? this.lastCadence : this.crankEstimator.read(now)),
+      timestamp: now,
       source: 'ble',
     };
     if (this.lastHeartRate !== null) sample.heartRate = Math.round(this.lastHeartRate);
@@ -694,6 +721,7 @@ class BlePowerClient {
   }
 
   private async teardown(): Promise<void> {
+    ++this.session;
     const device = this.device;
     const server = this.server;
     if (device && server) {

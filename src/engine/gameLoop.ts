@@ -21,6 +21,7 @@ export const MIN_FTP = 100;
 export const MAX_FTP = 600;
 
 const GRAVITY = 22;
+const RIDER_HALF_LENGTH = 0.42;
 const IMPULSE_MAX = 100;
 const JUMP_IMPULSE_COST = 28;
 const LATERAL_LIMIT = 4.25;
@@ -598,8 +599,9 @@ export class GameLoop {
       } else if (this.isChasmEvent(event) && percent >= SPRINT_MIN_PERCENT && state.impulse >= 20) {
         const chasm = this.nextUnresolvedChasm();
         if (chasm) {
-          const lead = Math.max(0.3, state.speed * 0.055);
-          if (state.distance + lead >= chasm.startS - 0.05) {
+          // Allow one full step plus time to rise above 0.08 m at minimum launch speed.
+          const lead = Math.max(state.speed * 0.055 + 0.05, RIDER_HALF_LENGTH + state.speed * (dt + 0.012));
+          if (state.distance + lead >= chasm.startS) {
             this.performJump(true);
           }
         }
@@ -760,7 +762,8 @@ export class GameLoop {
     for (const chasm of state.chasms) {
       if (!chasm.failed && !chasm.cleared) {
         const nearGround = state.jumpHeight <= 0.08;
-        const overlapping = state.distance + 0.42 > chasm.startS && state.distance - 0.42 < chasm.endS;
+        const overlapping = state.distance + RIDER_HALF_LENGTH > chasm.startS &&
+          state.distance - RIDER_HALF_LENGTH < chasm.endS;
 
         if (nearGround && overlapping) {
           chasm.failed = true;
@@ -770,12 +773,13 @@ export class GameLoop {
           state.airborne = false;
           // Scramble out on the far lip instead of ending the run.
           state.distance = Math.max(state.distance, chasm.endS + 1.5);
+          if (this.hitCooldown > 0) continue;
           this.applyHit(22, 'chasm_failed', (lost) =>
             lost > 0
               ? `Missed the gap! Scrambled out · shield −${lost}.`
               : 'Missed the gap! Scrambled out with a broken shield.',
           );
-        } else if (!chasm.failed && state.distance - 0.42 > chasm.endS) {
+        } else if (!chasm.failed && state.distance - RIDER_HALF_LENGTH > chasm.endS) {
           chasm.cleared = true;
           state.chasmClears += 1;
           state.bonusScore += 120;

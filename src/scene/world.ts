@@ -750,6 +750,7 @@ interface ObstacleVisual {
 }
 
 interface ChasmVisual {
+  dispose(): void;
   group: THREE.Group;
 }
 
@@ -931,6 +932,24 @@ export class AlpineWorld {
 
   dispose(): void {
     window.removeEventListener('resize', this.handleResize);
+    this.reset();
+    const geometries = new Set<THREE.BufferGeometry>([this.chasmRockGeo]);
+    const materials = new Set<THREE.Material>([
+      this.chasmRiverMat, this.chasmCoreMat, this.boulderMat, this.iceMat, this.iceShardMat,
+    ]);
+    this.scene.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+      if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Line) {
+        geometries.add(object.geometry);
+        const material = object.material;
+        for (const item of Array.isArray(material) ? material : [material]) materials.add(item);
+      }
+    });
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+    this.roadTexture.dispose();
+    this.riderShadowMat.map?.dispose();
+    this.sun.shadow.dispose();
     this.renderer.dispose();
   }
 
@@ -1302,7 +1321,7 @@ export class AlpineWorld {
   reset(): void {
     for (const [, visual] of this.obstacleVisuals) this.scene.remove(visual.group);
     this.obstacleVisuals.clear();
-    for (const [, visual] of this.chasmVisuals) this.scene.remove(visual.group);
+    for (const visual of this.chasmVisuals.values()) visual.dispose();
     this.chasmVisuals.clear();
     for (let i = 0; i < BURST_COUNT; i += 1) {
       const particle = this.fxParticles[i];
@@ -1394,8 +1413,9 @@ export class AlpineWorld {
   private updateChunks(distance: number): void {
     const baseIndex = Math.floor(distance / CHUNK_LENGTH);
     for (let i = 0; i < this.chunks.length; i += 1) {
-      const chunk = this.chunks[i];
       const wanted = baseIndex - CHUNK_BEHIND + i;
+      const slot = ((wanted % this.chunks.length) + this.chunks.length) % this.chunks.length;
+      const chunk = this.chunks[slot];
       if (chunk.index !== wanted) this.rebuildChunk(chunk, wanted);
       const centerS = (chunk.index + 0.5) * CHUNK_LENGTH;
       chunk.group.position.z = -(centerS - distance);
@@ -1658,7 +1678,16 @@ export class AlpineWorld {
       }
     }
 
-    return { group };
+    return {
+      group,
+      dispose() {
+        group.removeFromParent();
+        hole.geometry.dispose();
+        hole.material.dispose();
+        river.geometry.dispose();
+        core.geometry.dispose();
+      },
+    };
   }
 
   private updateChasms(state: GameState, elapsed: number): void {
@@ -1676,7 +1705,7 @@ export class AlpineWorld {
     }
     for (const [id, visual] of this.chasmVisuals) {
       if (!seen.has(id)) {
-        this.scene.remove(visual.group);
+        visual.dispose();
         this.chasmVisuals.delete(id);
       }
     }
