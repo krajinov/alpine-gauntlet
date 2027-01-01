@@ -265,6 +265,29 @@ export class GameLoop {
     this.enterSegment(0, false);
   }
 
+  /** Jump straight to a segment by 0-based index (clamped to valid range). */
+  jumpToSegment(index: number): void {
+    const maxIndex = this.plan.segments.length - 1;
+    const clamped = Number.isFinite(index) ? clamp(Math.floor(index), 0, maxIndex) : 0;
+
+    this.hitCooldown = 0;
+    this.slowTimer = 0;
+    this.jumpCooldown = 0;
+
+    const state = this.state;
+    state.phase = 'riding';
+    state.draft = { active: false, options: [] };
+    state.obstacles = [];
+    state.chasms = [];
+    state.airborne = false;
+    state.jumpHeight = 0;
+    state.verticalSpeed = 0;
+    state.steer = 0;
+    state.hitFlash = 0;
+
+    this.enterSegment(clamped, true);
+  }
+
   /* ---------------------------------------------------------------------- */
   /*  Main update                                                            */
   /* ---------------------------------------------------------------------- */

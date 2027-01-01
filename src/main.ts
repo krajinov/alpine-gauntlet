@@ -92,6 +92,18 @@ function perkIndexFromCode(code: string): number {
   }
 }
 
+/**
+ * Parse an optional 1-based `?segment=N` URL query parameter (e.g. `?segment=1`
+ * for Valley Warm-up, `?segment=2` for Pine Switchbacks) into a clamped 0-based index.
+ */
+function parseSegmentQueryParam(search: string, segmentCount: number): number | null {
+  const raw = new URLSearchParams(search).get('segment');
+  if (raw === null || raw.trim() === '') return null;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.min(segmentCount - 1, Math.max(0, Math.floor(parsed) - 1));
+}
+
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game-canvas');
   const hudRoot = document.getElementById('hud');
@@ -184,6 +196,13 @@ async function boot(): Promise<void> {
   });
   const loop = game;
 
+  // Optional 1-based `?segment=N` query param to boot straight into a segment for testing.
+  const initialSegment = parseSegmentQueryParam(window.location.search, plan.segments.length);
+  if (initialSegment !== null && initialSegment > 0) {
+    world.reset();
+    loop.jumpToSegment(initialSegment);
+  }
+
   telemetry.setFtp(ftp);
   hud.setTotalDuration(plan.totalDurationSec);
   hud.setFtp(ftp);
@@ -195,13 +214,30 @@ async function boot(): Promise<void> {
   refreshTelemetryStatus();
   telemetry.subscribe(() => refreshTelemetryStatus());
 
-  // Perk draft hotkeys (1-3 / numpad 1-3).
+  // Perk draft hotkeys (1-3 / numpad 1-3) and segment-jump shortcuts ([ / ]).
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || isTextEntry(event.target)) return;
-    if (!loop.isDrafting) return;
-    const index = perkIndexFromCode(event.code);
-    if (index < 0) return;
-    if (loop.pickPerk(index)) {
+    if (loop.isDrafting) {
+      const index = perkIndexFromCode(event.code);
+      if (index < 0) return;
+      if (loop.pickPerk(index)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+
+    if (loop.state.phase !== 'riding') return;
+    if (event.key === ']' || event.key === '[') {
+      const delta = event.key === ']' ? 1 : -1;
+      const target = Math.min(
+        loop.state.segmentCount - 1,
+        Math.max(0, loop.state.segmentIndex + delta),
+      );
+      if (target !== loop.state.segmentIndex) {
+        world.reset();
+        loop.jumpToSegment(target);
+      }
       event.preventDefault();
       event.stopPropagation();
     }

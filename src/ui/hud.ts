@@ -169,12 +169,24 @@ function setFlag(element: HTMLElement, name: string, on: boolean): void {
 }
 
 const EVENT_HINTS: Record<GameState['segmentEvent'], string> = {
-  recovery: 'Spin easy to rebuild shield — clear the valley to draft a perk.',
+  recovery: 'Spin easy to rebuild shield.',
   rockfall: 'Dodge boulders & ice slabs — steer with ← →, hop with SPACE.',
   chasm: 'Hold SPACE to charge impulse — chasms auto-jump at the lip (105%+ FTP).',
   chase: 'Hold SPACE to pour on power and keep the predator behind you.',
   finale: 'Finale — hold SPACE, clear chasms and out-sprint the sled dogs!',
 };
+
+function bannerHintFor(state: GameState): string {
+  const hasDraft =
+    state.segmentEvent === 'recovery' &&
+    state.segmentZone <= 2 &&
+    state.segmentIndex > 0 &&
+    state.segmentIndex < state.segmentCount - 1;
+  if (hasDraft) {
+    return 'Spin easy to rebuild shield — perk draft unlocked.';
+  }
+  return EVENT_HINTS[state.segmentEvent];
+}
 
 const THREAT_NAMES: Record<'bear' | 'dog', { name: string; kind: string }> = {
   bear: { name: 'GRIZZLY BEAR', kind: 'BEAR' },
@@ -258,7 +270,7 @@ export class Hud {
 
   private lastDraftSignature = '';
   private lastSegmentIndex = -1;
-  private lastBannerEvent: GameState['segmentEvent'] | null = null;
+  private lastBannerKey: string | null = null;
   private finishShown = false;
   private lastTimeScale = 0;
 
@@ -417,10 +429,12 @@ export class Hud {
     this.zoneChip.title = `${zoneDef.name} (${Math.round(zoneDef.minPercent)}%+ FTP)`;
 
     // Event banner.
-    if (this.lastBannerEvent !== state.segmentEvent) {
-      const animate = this.lastBannerEvent !== null;
-      this.lastBannerEvent = state.segmentEvent;
-      this.eventText.textContent = EVENT_HINTS[state.segmentEvent];
+    const bannerHint = bannerHintFor(state);
+    const bannerKey = `${state.segmentEvent}:${bannerHint}`;
+    if (this.lastBannerKey !== bannerKey) {
+      const animate = this.lastBannerKey !== null;
+      this.lastBannerKey = bannerKey;
+      this.eventText.textContent = bannerHint;
       this.eventBanner.dataset.event = state.segmentEvent;
       if (animate) {
         this.eventBanner.classList.remove('pulse-in');
